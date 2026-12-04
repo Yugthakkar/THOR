@@ -8,9 +8,11 @@ This file is the project's shared memory across machines. In the same piece of w
 
 ## Layout
 
-- `THOR/provider.py`: the only file that knows Gemini. `complete(model, system, messages, tools)` returns `{"text", "tool_calls", "usage"}`.
+- `THOR/provider.py`: the only file that knows wire formats (Gemini, and NVIDIA's OpenAI-compatible API for model names containing `/`). `complete(model, system, messages, tools)` returns `{"text", "tool_calls", "usage"}`.
 - `THOR/loop.py`: `run_loop()`, the agent loop.
 - `demos/day1_dice.py`: end-to-end demo with a hand-written `roll_dice` tool.
+- `demos/assignment1.py`: cost meter and experiments; modes `tasks`, `break`, `limit`. Price constants are unset.
+- `RUNS.md`: measured runs for assignment 1.
 - `tests/`: offline `unittest` tests for the provider and loop.
 
 ## Setup and commands
@@ -20,7 +22,7 @@ Standard library only, nothing to install. Run from the repository root.
 - Tests: `python -m unittest`
 - Demo (calls the live API): `python demos/day1_dice.py`
 - Key: set `THOR_API_KEY` (or `GEMINI_API_KEY`). The local `thor-key.sh` is gitignored, so recreate the key setup on each new machine.
-- Default model: `DEFAULT_MODEL` in `THOR/provider.py`.
+- The owner uses an NVIDIA key (`nvapi-...`) in `THOR_API_KEY`; it selects `NVIDIA_MODEL` by default. `THOR_MODEL` overrides the model.
 - Remote: https://github.com/Yugthakkar/THOR.git
 
 ## Design rules
@@ -32,10 +34,12 @@ Standard library only, nothing to install. Run from the repository root.
 - A tool is an object with `.spec` and `.run`; it validates its own arguments. Schema types are uppercase (`OBJECT`, `INTEGER`).
 - A tool failure becomes a result string, never a loop crash.
 - `before_tool` is the authorization boundary: `None` allows, a string blocks, an exception blocks.
-- After `max_turns`, the model gets one final call without tools.
+- After `max_turns`, the model gets one final call without tools (`wrap_up=False` stops silently instead).
+- Reported output tokens include thinking tokens.
 - Each module opens with a docstring explaining its concept and design rules.
 
 ## Progress
 
 - Day 1 (done): provider, agent loop, dice demo, tests.
+- Assignment 1 (cost measurement): `RUNS.md` table filled from live NVIDIA runs. Open: the owner writes the paragraph; no API error yet (NVIDIA accepted a missing tool result and the model invented one); the new wrap-up message needs a live `limit` rerun.
 - Day 2 (next): replace the demo's `allow_all` with a real authorization policy.

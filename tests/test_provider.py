@@ -173,6 +173,28 @@ class PostTests(unittest.TestCase):
         self.assertEqual(urlopen.call_count, 3)
         self.assertNotIn("thor-secret", str(ctx.exception))
 
+    def test_nvidia_request_and_response(self, urlopen, sleep):
+        urlopen.return_value = fake_response({
+            "choices": [{"message": {"content": None, "tool_calls": [
+                {"id": "x", "function": {"name": "t", "arguments": '{"n": 1}'}}]}}],
+            "usage": {"prompt_tokens": 9, "completion_tokens": 4}})
+        history = [{"role": "assistant", "text": "", "tool_calls": [{"name": "t", "args": {}}]},
+                   {"role": "tool", "name": "t", "text": "ok"}]
+        tool = {"schema": {"name": "t", "parameters": {
+            "type": "OBJECT", "properties": {"n": {"type": "INTEGER"}}}}}
+        out = provider.complete("vendor/m", "sys", history, [tool])
+        req = urlopen.call_args.args[0]
+        body = json.loads(req.data)
+        self.assertEqual(req.full_url, provider.NVIDIA_URL)
+        self.assertEqual(req.get_header("Authorization"), "Bearer thor-secret")
+        self.assertIsNone(req.get_header("X-goog-api-key"))
+        self.assertEqual(body["messages"][1]["tool_calls"][0]["id"],
+                         body["messages"][2]["tool_call_id"])
+        params = body["tools"][0]["function"]["parameters"]
+        self.assertEqual(params["properties"]["n"]["type"], "integer")
+        self.assertEqual(out["tool_calls"], [{"name": "t", "args": {"n": 1}, "signature": None}])
+        self.assertEqual(out["usage"], {"input": 9, "output": 4})
+
 
 if __name__ == "__main__":
     unittest.main()

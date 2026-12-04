@@ -14,7 +14,8 @@ from typing import Callable, Optional
 
 from THOR import provider
 
-WRAP_UP = "Turn limit reached; wrap up now."
+WRAP_UP = ("Turn limit reached. Do not call any more tools. Reply in plain text with a "
+           "short status: what you finished, the results so far, and what is left.")
 
 
 def _run_tool(tools: dict, call: dict, before_tool: Callable) -> str:
@@ -41,7 +42,8 @@ def run_loop(model: str, system: str, messages: list[dict], tools: dict,
              on_event: Callable[[str, object], None],
              before_tool: Callable[[dict], Optional[str]],
              max_turns: int = 80,
-             before_turn: Optional[Callable[[list], list]] = None) -> str:
+             before_turn: Optional[Callable[[list], list]] = None,
+             wrap_up: bool = True) -> str:
     """Run the agent until it answers without tools; return its final text.
 
     `messages` is mutated in place so the caller keeps the full transcript.
@@ -61,6 +63,8 @@ def run_loop(model: str, system: str, messages: list[dict], tools: dict,
             result = _run_tool(tools, call, before_tool)
             on_event("tool_end", {"call": call, "result": result})
             messages.append({"role": "tool", "name": call["name"], "text": str(result)})
+    if not wrap_up:  # hard stop: the caller gets no status, only silence
+        return ""
     messages.append({"role": "user", "text": WRAP_UP})
     if before_turn:
         messages[:] = before_turn(messages)

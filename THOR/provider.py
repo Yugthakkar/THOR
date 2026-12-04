@@ -1,4 +1,7 @@
-"""THOR Day 1 - provider: the one file that knows how to talk to Gemini.
+"""THOR Day 1 - provider: the one file that knows model wire formats.
+
+Model names containing "/" (vendor/name) go to NVIDIA's OpenAI-compatible API;
+all others go to Gemini.
 
 Concept: an agent harness needs exactly one thing from a model provider, a
 function that takes a conversation and returns text, tool calls and token usage.
@@ -19,7 +22,11 @@ import urllib.error
 import urllib.request
 
 API_ROOT = "https://generativelanguage.googleapis.com/v1beta/models"
-DEFAULT_MODEL = "gemini-3.1-pro-preview"
+NVIDIA_URL = "https://integrate.api.nvidia.com/v1/chat/completions"
+NVIDIA_MODEL = "nvidia/nemotron-3-ultra-550b-a55b"
+_KEY = os.environ.get("THOR_API_KEY") or os.environ.get("GEMINI_API_KEY") or ""
+DEFAULT_MODEL = os.environ.get("THOR_MODEL") or (
+    NVIDIA_MODEL if _KEY.startswith("nvapi-") else "gemini-3.1-pro-preview")
 RETRYABLE = {429, 500, 502, 503}
 
 
@@ -75,13 +82,73 @@ def _parse(data: dict) -> dict:
     usage = data.get("usageMetadata") or {}
     return {"text": "".join(text), "tool_calls": calls,
             "usage": {"input": usage.get("promptTokenCount", 0),
-                      "output": usage.get("candidatesTokenCount", 0)}}
+                      # Thinking tokens are billed as output but reported separately.
+                      "output": usage.get("candidatesTokenCount", 0)
+                      + usage.get("thoughtsTokenCount", 0)}}
 
 
-def _post(url: str, body: dict, retries: int = 5) -> dict:
-    """POST JSON with the key header; retry transient failures `retries` times."""
+def _lower_types(schema):
+    """Tool specs use Gemini's uppercase types; JSON Schema wants lowercase."""
+    if isinstance(schema, dict):
+        return {k: v.lower() if k == "type" and isinstance(v, str) else _lower_types(v)
+                for k, v in schema.items()}
+    return schema
+
+
+def _to_openai(system: str, messages: list[dict]) -> list[dict]:
+    """Translate neutral messages to the OpenAI chat format.
+
+    Neutral messages carry no call ids, so ids are numbered here; tool results
+    follow their calls in the same order.
+    """
+    wire = [{"role": "system", "content": system}]
+    made, pending = 0, []
+    for m in messages:
+        if m["role"] == "user":
+            wire.append({"role": "user", "content": m["text"]})
+        elif m["role"] == "assistant":
+            entry = {"role": "assistant", "content": m.get("text") or ""}
+            calls, pending = [], []
+            for call in m.get("tool_calls") or []:
+                pending.append(f"call_{made}")
+                made += 1
+                calls.append({"id": pending[-1], "type": "function", "function": {
+                    "name": call["name"], "arguments": json.dumps(call["args"])}})
+            if calls:
+                entry["tool_calls"] = calls
+            wire.append(entry)
+        elif m["role"] == "tool":
+            wire.append({"role": "tool", "tool_call_id": pending.pop(0), "content": m["text"]})
+        else:
+            raise ValueError(f"unknown message role: {m['role']!r}")
+    return wire
+
+
+def _parse_openai(data: dict) -> dict:
+    """Turn an OpenAI-style response into {"text", "tool_calls", "usage"} or raise."""
+    try:
+        message = data["choices"][0]["message"]
+    except (KeyError, IndexError, TypeError):
+        raise RuntimeError(f"Malformed response (no choices): {str(data)[:400]}") from None
+    calls = []
+    for call in message.get("tool_calls") or []:
+        raw = call["function"].get("arguments") or "{}"
+        try:
+            args = json.loads(raw)
+        except json.JSONDecodeError:
+            args = raw  # the loop reports non-object arguments back to the model
+        calls.append({"name": call["function"]["name"], "args": args, "signature": None})
+    usage = data.get("usage") or {}
+    return {"text": message.get("content") or "", "tool_calls": calls,
+            "usage": {"input": usage.get("prompt_tokens", 0),
+                      "output": usage.get("completion_tokens", 0)}}
+
+
+def _post(url: str, body: dict, retries: int = 5, headers: dict = None) -> dict:
+    """POST JSON with the key header (Gemini's unless `headers` is given); retry transient failures `retries` times."""
     data = json.dumps(body).encode("utf-8")
-    headers = {"Content-Type": "application/json", "x-goog-api-key": api_key()}
+    headers = {"Content-Type": "application/json",
+               **(headers or {"x-goog-api-key": api_key()})}
     for attempt in range(retries + 1):
         req = urllib.request.Request(url, data=data, headers=headers, method="POST")
         try:
@@ -90,16 +157,24 @@ def _post(url: str, body: dict, retries: int = 5) -> dict:
         except urllib.error.HTTPError as e:  # must precede URLError: it is a subclass
             detail = e.read().decode("utf-8", "replace")[:400]
             if e.code not in RETRYABLE or attempt == retries:
-                raise RuntimeError(f"Gemini HTTP {e.code}: {detail}") from None
+                raise RuntimeError(f"API HTTP {e.code}: {detail}") from None
         except (urllib.error.URLError, TimeoutError) as e:
             if attempt == retries:
-                raise RuntimeError(f"Gemini unreachable after {retries + 1} attempts: {e}") from None
+                raise RuntimeError(f"API unreachable after {retries + 1} attempts: {e}") from None
         time.sleep(2 ** attempt * 2)
     raise AssertionError("unreachable")
 
 
 def complete(model: str, system: str, messages: list[dict], tools: list[dict]) -> dict:
     """Send one conversation turn to `model`; return text, tool calls and usage."""
+    if "/" in model:
+        body = {"model": model, "messages": _to_openai(system, messages),
+                "temperature": 0.4, "max_tokens": 4096}
+        if tools:
+            body["tools"] = [{"type": "function", "function": _lower_types(t["schema"])}
+                             for t in tools]
+        return _parse_openai(_post(NVIDIA_URL, body,
+                                   headers={"Authorization": f"Bearer {api_key()}"}))
     body = {"systemInstruction": {"parts": [{"text": system}]},
             "contents": _to_wire(messages),
             "generationConfig": {"temperature": 0.4, "maxOutputTokens": 65536}}
