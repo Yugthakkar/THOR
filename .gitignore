@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+.DS_Store
+
+# Local secrets: never commit API keys.
+thor-key.sh
