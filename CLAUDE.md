@@ -27,7 +27,7 @@ Standard library only, nothing to install. Run from the repository root.
 - Day 2 demo (live API): `python demos/day2_build.py [--mode read-only|safe|yolo] [--dry-run] ["task"]`. Always add `--dry-run` for destructive tasks.
 - On Windows the `bash` tool needs Git for Windows.
 - Key: set `THOR_API_KEY` (or `GEMINI_API_KEY`). The local `thor-key.sh` is gitignored, so recreate the key setup on each new machine.
-- The owner uses an NVIDIA key (`nvapi-...`) in `THOR_API_KEY`; it selects `NVIDIA_MODEL` by default. `THOR_MODEL` overrides the model. As of 2026-12-25 that default returns HTTP 404 for the owner's account; `nvidia/nemotron-3.5-super-vl-120b-a12b` works with tools.
+- The owner uses an NVIDIA key (`nvapi-...`) in `THOR_API_KEY`; it selects `NVIDIA_MODEL` by default. `THOR_MODEL` overrides the model. The default is `nvidia/nemotron-3.5-super-vl-120b-a12b` since 2026-12-25, when `nvidia/nemotron-3-ultra-550b-a55b` (used for the `RUNS.md` numbers) began returning HTTP 404 for the owner's account.
 - Remote: https://github.com/Yugthakkar/THOR.git
 
 ## Design rules

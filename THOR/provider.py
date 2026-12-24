@@ -23,7 +23,7 @@ import urllib.request
 
 API_ROOT = "https://generativelanguage.googleapis.com/v1beta/models"
 NVIDIA_URL = "https://integrate.api.nvidia.com/v1/chat/completions"
-NVIDIA_MODEL = "nvidia/nemotron-3-ultra-550b-a55b"
+NVIDIA_MODEL = "nvidia/nemotron-3.5-super-vl-120b-a12b"
 _KEY = os.environ.get("THOR_API_KEY") or os.environ.get("GEMINI_API_KEY") or ""
 DEFAULT_MODEL = os.environ.get("THOR_MODEL") or (
     NVIDIA_MODEL if _KEY.startswith("nvapi-") else "gemini-3.1-pro-preview")
