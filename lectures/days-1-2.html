@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>THOR code lecture</title>
+<meta name="claude:search" content="A visual lecture that explains the THOR agent harness file by file: provider.py, loop.py, tools.py, security.py, the demos and the tests. The reader steps a request through an animated metro map, reads short code excerpts beside plain explanations, tries the policy checker, and revises with a quiz. Also: code walkthrough, study notes, AI agent tutorial.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1116);--ink:light-dark(#14161b,#f1f3f7);--soft:light-dark(#5a5f6b,#a9b0bf);--line:light-dark(#d9dbe0,#323844);--code:light-dark(#f5f5f3,#191e27);--blue:#0a5cff;--green:#007f49;--amber:#ffb400;--red:#d3211b;--bluet:light-dark(#0a4fe0,#7fa8ff);--greent:light-dark(#00713f,#4fd197);--redt:light-dark(#c01a15,#ff8b84);--ok:light-dark(#e0f5ea,#0f3324);--no:light-dark(#fde6e5,#411a19);--ask:light-dark(#fff1cc,#40310a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Figtree,system-ui,"Segoe UI",sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.08;font-weight:800;margin:0}
+h1{font-size:clamp(32px,5vw,52px);letter-spacing:-.02em}
+h2{font-size:clamp(30px,4.4vw,46px);letter-spacing:-.015em}
+h3{font-size:20px;line-height:1.25;margin-bottom:8px}
+p{margin:0 0 12px;max-width:68ch}ul,ol{margin:0 0 12px;padding-left:22px;max-width:66ch}li{margin:4px 0}
+a{color:inherit}
+.band{padding-block:clamp(26px,4vw,56px);padding-inline:max(5vw,16px)}
+.in{max-width:1180px;margin:auto}
+code,pre{font-family:ui-monospace,"Cascadia Code",Consolas,monospace;font-size:14px}
+code{overflow-wrap:anywhere}p code,li code,td code{background:var(--code);padding:1px 5px;border-radius:4px}
+pre{overflow-x:auto;background:var(--code);margin:0;padding:16px 18px;border-radius:10px;line-height:1.55;tab-size:4}
+nav{background:var(--bg);border-bottom:1px solid var(--line);z-index:5}
+nav .scroll{display:flex;gap:4px;padding:6px max(5vw,16px);max-width:calc(1180px + 10vw);margin:auto}
+nav a{flex:none;padding:10px 12px;text-decoration:none;font-weight:600;font-size:15px;border-radius:8px}
+nav a:hover{background:var(--code)}
+@media(min-width:900px){nav{position:sticky;top:0}}
+.scroll{overflow-x:auto}
+.head{color:#fff}.head p code{background:#0000002e;color:inherit}.head p{font-size:18px;margin:10px 0 0;max-width:60ch}.head .in{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 32px;align-items:end}
+.head b{font-size:17px;font-weight:600;text-align:right}
+.b{background:var(--blue)}.g{background:var(--green)}.r{background:var(--red)}.k{background:#14161b}.a{background:var(--amber);color:#14161b}
+.step{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:14px 40px;padding-block:26px;border-top:1px solid var(--line);align-items:start}
+.step:first-child{border-top:0;padding-top:0}.wide{grid-template-columns:minmax(0,1fr)}
+@media(max-width:820px){.step{grid-template-columns:minmax(0,1fr)}.head .in{grid-template-columns:minmax(0,1fr)}.head b{text-align:left}}
+.why{color:var(--soft)}.why b{color:var(--ink)}
+figure{margin:0}figcaption{color:var(--soft);font-size:15px;margin-top:8px;max-width:70ch}
+figure svg{display:block;width:100%;height:auto}.scroll>svg{min-width:600px}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:10px 12px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}th{font-weight:600;color:var(--soft);font-size:15px}
+button{font:600 16px/1.2 Figtree,system-ui,sans-serif;min-height:44px;padding:10px 16px;border-radius:999px;border:2px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+button[aria-pressed=true],button.main{background:var(--ink);color:var(--bg)}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.pick{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+#map{width:100%;height:auto;display:block;touch-action:pan-y}
+#say{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 32px;border-top:6px solid var(--ink);padding-top:14px;min-height:150px}
+#say h3{font-size:22px}#say pre{white-space:pre-wrap;overflow-wrap:anywhere;align-self:start}
+@media(max-width:700px){#say{grid-template-columns:minmax(0,1fr);min-height:270px}}
+.bar{display:grid;grid-template-columns:minmax(90px,150px) minmax(0,1fr);gap:12px;align-items:center;margin:8px 0;font-size:15px}
+.bar i{display:block;height:26px;background:var(--blue);border-radius:4px;min-width:3px}.bar span{display:flex;align-items:center;gap:8px}.bar em{font-style:normal;font-weight:600;white-space:nowrap}
+.q{display:flex;gap:16px;justify-content:space-between;padding:12px 14px;border-bottom:1px solid var(--line)}
+.q b{font-weight:600;text-align:right}.q.skip{color:var(--soft)}.q.ok{background:var(--ok)}.q.no{background:var(--no)}.q.ask{background:var(--ask)}
+#verdict{font-size:20px;font-weight:800;margin:14px 0 0}
+.card{padding:20px 0;border-top:1px solid var(--line)}.card button{border-radius:10px;border-width:1px;text-align:left;font-weight:400;display:block;width:100%;margin:8px 0}
+.card button.right{background:var(--ok);border-color:var(--greent)}.card button.wrong{background:var(--no);border-color:var(--redt)}.card output{display:block;min-height:26px;font-weight:600}
+#quiz{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));column-gap:48px}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:18px 40px;margin:0}dt{font-weight:800}dd{margin:0;color:var(--soft)}
+@media(max-width:600px){table{font-size:15px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--soft)}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band" style="padding-bottom:28px"><div class="in">
+<h1>Follow one request through THOR</h1>
+<p style="margin:12px 0 18px;font-size:18px">THOR lets an AI model do real work on your computer. The model can only <em>ask</em>. These five files decide what happens next. Pick a journey and move the train.</p>
+<div class="pick" id="trips" role="group" aria-label="Journey"></div>
+<svg id="map" role="img" aria-label="Metro map of THOR. loop.py is the central station, with lines to the demo, provider.py, security.py and tools.py."></svg>
+<div class="pick" style="margin-top:6px"><button id="back">Back</button><button id="next" class="main">Next stop</button><button id="play">Play all</button></div>
+<div id="say"><div aria-live="polite"><h3 id="st">You type a task</h3><p id="sx">day2_build.py puts your sentence into the messages list and starts the loop.</p></div><pre id="sd">{"role": "user", "text": "Create fib.py ..."}</pre></div>
+</div></header>
+
+<nav aria-label="Sections"><div class="scroll">
+<a href="#idea">Big idea</a><a href="#provider">provider.py</a><a href="#loop">loop.py</a><a href="#tools">tools.py</a><a href="#security">security.py</a><a href="#demos">Demos</a><a href="#tests">Tests</a><a href="#revise">Revise</a></div></nav>
+
+<main>
+<section class="band" id="idea"><div class="in">
+<h2>An agent is a model inside a while loop</h2>
+<p style="margin-top:14px">A model on its own only writes text. An <b>agent harness</b> is the program around it that runs tools, sends back the results, and asks again until the job is done. Each file has one job, and most know nothing about the others.</p>
+<table class="stack"><thead><tr><th>File</th><th>Its one job</th><th>Think of it as</th></tr></thead><tbody>
+<tr><td><code>THOR/provider.py</code></td><td>Talk to the model over the internet</td><td>The translator</td></tr>
+<tr><td><code>THOR/loop.py</code></td><td>Keep going until the model stops asking for tools</td><td>The manager</td></tr>
+<tr><td><code>THOR/tools.py</code></td><td>Read, write, edit, run, list and search</td><td>The hands</td></tr>
+<tr><td><code>THOR/security.py</code></td><td>Say yes or no before every tool call</td><td>The guard</td></tr>
+<tr><td><code>demos/</code></td><td>Join the parts and start them</td><td>The ignition key</td></tr>
+<tr><td><code>tests/</code></td><td>Prove each part works, without the internet</td><td>The inspector</td></tr>
+</tbody></table>
+<h3 style="margin-top:32px">The language every file shares</h3>
+<p>All files pass around one list called <code>messages</code>. It has only three kinds of entry. This is THOR's <b>neutral format</b>, so changing the AI company only changes <code>provider.py</code>.</p>
+<pre>{"role": "user",      "text": "Create fib.py"}
+{"role": "assistant", "text": "", "tool_calls": [{"name": "bash", "args": {"command": "python fib.py"}, "signature": None}]}
+{"role": "tool",      "name": "bash", "text": "832040\n"}</pre>
+</div></section>
+
+<section id="provider"><div class="band head b"><div class="in"><div><h2>provider.py</h2><p>The only file that knows how AI companies want their data. Everyone else calls <code>complete()</code>.</p></div><b>Day 1, 183 lines</b></div></div>
+<div class="band"><div class="in">
+<div class="step"><div><h3>Step 1: choose the model and the key</h3><p>The key comes from an environment variable, never from the code. If it starts with <code>nvapi-</code> it is an NVIDIA key, so THOR picks the NVIDIA model. <code>THOR_MODEL</code> overrides both.</p><p class="why"><b>Why?</b> Code goes to GitHub. A key written in code would be public.</p></div>
+<pre data-src="THOR/provider.py">DEFAULT_MODEL = os.environ.get("THOR_MODEL") or (
+    NVIDIA_MODEL if _KEY.startswith("nvapi-") else "gemini-3.1-pro-preview")
+RETRYABLE = {429, 500, 502, 503}</pre></div>
+<div class="step wide"><div><h3>Step 2: translate out, translate back</h3><p><code>complete()</code> looks at the model name. A <code>/</code> in the name means NVIDIA's format; otherwise it is Gemini's.</p></div>
+<figure><div class="scroll"><svg viewBox="0 0 900 230" role="img" aria-label="Neutral messages are translated to a company format, sent, and translated back to a neutral reply" fill="none" stroke="currentColor" font-size="15">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor" stroke="none"/></marker></defs>
+<g stroke-width="2"><rect x="10" y="70" width="170" height="90" rx="10"/><rect x="330" y="20" width="230" height="60" rx="10" stroke="#0a5cff"/><rect x="330" y="150" width="230" height="60" rx="10" stroke="#0a5cff"/><rect x="720" y="70" width="170" height="90" rx="10"/>
+<path d="M180 95H250V50H322" marker-end="url(#ar)"/><path d="M560 50H640V95H712" marker-end="url(#ar)"/><path d="M720 135H640V180H568" marker-end="url(#ar)"/><path d="M330 180H250V135H188" marker-end="url(#ar)"/></g>
+<g fill="currentColor" stroke="none" text-anchor="middle"><text x="95" y="110" font-weight="700">THOR</text><text x="95" y="132">neutral format</text><text x="445" y="46" font-weight="700">_to_openai / _to_wire</text><text x="445" y="67">translate out</text><text x="445" y="176" font-weight="700">_parse_openai / _parse</text><text x="445" y="197">translate back</text><text x="805" y="110" font-weight="700">AI company</text><text x="805" y="132">NVIDIA or Gemini</text></g></svg></div>
+<figcaption>Four translators, two per company. What comes back is always the same three things: <code>text</code>, <code>tool_calls</code> and <code>usage</code>.</figcaption></figure></div>
+<div class="step"><div><h3>Step 3: keep the signature unchanged</h3><p>Gemini attaches a secret stamp, the <b>thought signature</b>, to each tool call. THOR cannot read it. It must send it back exactly as it came, or Gemini rejects the next turn.</p><p class="why"><b>Picture it as</b> a cloakroom ticket: you don't understand the number, you just hand it back.</p></div>
+<pre data-src="THOR/provider.py">                if call.get("signature") is not None:
+                    part["thoughtSignature"] = call["signature"]</pre></div>
+<div class="step"><div><h3>Step 4: send, and retry if the server is busy</h3><p><code>_post()</code> retries only temporary problems: too many requests (429), server errors (500, 502, 503), and network failures. It waits twice as long each time. This is <b>exponential backoff</b>.</p><p>A wrong request (400) or a missing model (404) fails at once, since trying again cannot help.</p><p class="why"><b>Safety detail:</b> the key travels in a header, so it never appears in an error message.</p></div>
+<div><div id="waits"></div><p class="why" style="margin-top:12px">Seconds waited before each retry. At most 6 tries in all, with 62 seconds of waiting.</p></div></div>
+</div></div></section>
+
+<section id="loop"><div class="band head k"><div class="in"><div><h2>loop.py</h2><p>The heart of THOR. It never touches the internet or your files itself. It only decides who goes next.</p></div><b>Day 1, 75 lines</b></div></div>
+<div class="band"><div class="in">
+<div class="step"><div><h3>Step 1: ask the model</h3><p><code>run_loop()</code> collects the spec of every tool, which is like a menu, and sends it along with the messages. The reply is added to the list straight away, so the model remembers what it said.</p></div>
+<pre data-src="THOR/loop.py">    specs = [t.spec for t in tools.values()]
+    for _ in range(max_turns):
+        if before_turn:
+            messages[:] = before_turn(messages)  # in place: caller's list stays live
+        reply = provider.complete(model, system, messages, specs)</pre></div>
+<div class="step"><div><h3>Step 2: no tools requested? Finished</h3><p>This one <code>if</code> is how an agent knows it is done. When the model answers with plain text and no tool call, that text is the final answer.</p></div>
+<pre data-src="THOR/loop.py">        if not reply["tool_calls"]:
+            return reply["text"]</pre></div>
+<div class="step"><div><h3>Step 3: otherwise run each tool</h3><p>Tools run one after another. Each result is added as a <code>tool</code> message, and the loop goes round again so the model can read it.</p></div>
+<pre data-src="THOR/loop.py">        for call in reply["tool_calls"]:  # in order; one failure never skips the rest
+            on_event("tool_start", call)
+            result = _run_tool(tools, call, before_tool)
+            on_event("tool_end", {"call": call, "result": result})
+            messages.append({"role": "tool", "name": call["name"], "text": str(result)})</pre></div>
+<div class="step wide"><div><h3>Step 4: four gates inside _run_tool()</h3><p>Every request passes these gates in order. Failing one never crashes THOR. It becomes a sentence the model can read and react to.</p></div>
+<figure><div class="scroll"><svg viewBox="0 0 900 190" role="img" aria-label="Four gates: tool exists, guard agrees, arguments are an object, tool runs. Each failure becomes a text result." fill="none" stroke="currentColor" font-size="15">
+<g stroke-width="2"><rect x="10" y="20" width="180" height="60" rx="10"/><rect x="243" y="20" width="180" height="60" rx="10" stroke="#ffb400" stroke-width="4"/><rect x="476" y="20" width="180" height="60" rx="10"/><rect x="709" y="20" width="180" height="60" rx="10" stroke="#00a05a" stroke-width="4"/>
+<path d="M190 50H235" marker-end="url(#ar)"/><path d="M423 50H468" marker-end="url(#ar)"/><path d="M656 50H701" marker-end="url(#ar)"/><path d="M100 80V132" marker-end="url(#ar)"/><path d="M333 80V132" marker-end="url(#ar)"/><path d="M566 80V132" marker-end="url(#ar)"/><path d="M799 80V132" marker-end="url(#ar)"/></g>
+<g fill="currentColor" stroke="none" text-anchor="middle"><g font-weight="700"><text x="100" y="55">Does it exist?</text><text x="333" y="55">Does the guard agree?</text><text x="566" y="55">Valid arguments?</text><text x="799" y="55">Run it</text></g><text x="100" y="155">ERROR: unknown tool</text><text x="333" y="155">BLOCKED: reason</text><text x="566" y="155">ERROR: TypeError</text><text x="799" y="155">result, or ERROR</text></g></svg></div>
+<figcaption>If the guard itself crashes, the answer is still "blocked". That habit is called <b>failing closed</b>.</figcaption></figure></div>
+<div class="step"><div><h3>Step 5: never run forever</h3><p>After <code>max_turns</code>, THOR adds a "turn limit reached" message and calls the model one last time with an empty tool list. It has to reply in words, so you get a status report instead of silence.</p></div>
+<pre data-src="THOR/loop.py">    messages.append({"role": "user", "text": WRAP_UP})
+    …
+    reply = provider.complete(model, system, messages, [])</pre></div>
+<div class="step wide"><div><h3>The three sockets</h3><p>The loop has empty sockets for other code to plug into. That is why Day 2 needed no change to this file.</p>
+<table class="stack"><thead><tr><th>Socket</th><th>When it is called</th><th>What plugs in</th></tr></thead><tbody><tr><td><code>on_event</code></td><td>After each reply, and before and after each tool</td><td>A function that prints progress</td></tr><tr><td><code>before_tool</code></td><td>Before a tool runs</td><td><code>policy.check</code>. <code>None</code> means allow, text means block</td></tr><tr><td><code>before_turn</code></td><td>Before each model call</td><td>A function that can change the messages</td></tr></tbody></table></div></div>
+</div></div></section>
+
+<section id="tools"><div class="band head g"><div class="in"><div><h2>tools.py</h2><p>The six hands of THOR. The biggest file, because touching real files and running real commands is where things go wrong.</p></div><b>Day 2, 406 lines</b></div></div>
+<div class="band"><div class="in">
+<div class="step"><div><h3>Step 1: put every limit at the top</h3><p>A model has limited memory, so every result has a maximum size. The limits are named once at the top, where you can find and change them.</p><p><code>ENV_ALLOWLIST</code> and <code>SECRET_FILES</code> sit here too.</p></div>
+<pre data-src="THOR/tools.py">MAX_READ_LINES = 4000
+MAX_READ_CHARS = 100_000
+MAX_LISTED = 500
+MAX_HITS = 200
+MAX_TIMEOUT = 600
+KEEP_OUTPUT = 6000  # characters kept from each end of long command output</pre></div>
+<div class="step"><div><h3>Step 2: what a Tool is</h3><p>Two halves. <code>spec</code> is the description the <b>model</b> reads. <code>run</code> is the function <b>THOR</b> executes. The model never sees your Python code.</p><p><code>@dataclass</code> writes the boring <code>__init__</code> for you.</p></div>
+<pre data-src="THOR/tools.py">@dataclass
+class Tool:
+    """A callable the model can request: `spec` is what it sees, `run` executes."""
+
+    name: str
+    spec: dict
+    run: Callable</pre></div>
+<div class="step wide"><div><h3>Step 3: the @tool decorator builds the spec for you</h3><p>A <b>decorator</b> is a function that takes your function and gives back something better. This one reads the argument names with <code>inspect.signature</code>. An argument without a default becomes "required".</p></div>
+<figure><div class="scroll"><svg viewBox="0 0 900 220" role="img" aria-label="A plain Python function goes through the tool decorator and becomes a Tool with a name, a spec and a checked run function" fill="none" stroke="currentColor" font-size="15">
+<g stroke-width="2"><rect x="10" y="40" width="270" height="140" rx="10"/><rect x="365" y="75" width="150" height="70" rx="35" stroke="#00a05a" stroke-width="4"/><rect x="600" y="20" width="290" height="180" rx="10"/><path d="M280 110H357" marker-end="url(#ar)"/><path d="M515 110H592" marker-end="url(#ar)"/><path d="M600 68H890M600 140H890" stroke-width="1"/></g>
+<g fill="currentColor" stroke="none"><text x="30" y="75" font-weight="700">Your plain function</text><text x="30" y="108" font-family="monospace">def read_file(</text><text x="30" y="130" font-family="monospace">    path,</text><text x="30" y="152" font-family="monospace">    offset="1"):</text><text x="440" y="116" text-anchor="middle" font-weight="700">@tool(...)</text><text x="620" y="50"><tspan font-weight="700">name</tspan>  "read_file"</text><text x="620" y="95"><tspan font-weight="700">spec</tspan>  path: STRING, required</text><text x="620" y="120">offset: STRING, optional</text><text x="620" y="168"><tspan font-weight="700">run</tspan>  checks arguments, then calls</text><text x="620" y="188">your function</text></g></svg></div>
+<figcaption>If you describe an argument that doesn't exist, Python stops with an error when the file loads, not later in the middle of a run.</figcaption></figure></div>
+<div class="step"><div><h3>Step 4: be kind to small mistakes, strict on big ones</h3><p>All parameters are strings, but models sometimes send <code>60</code> or <code>60.0</code>. <code>_to_string()</code> turns numbers into text. Lists, <code>True</code> and <code>None</code> are refused.</p><p class="why"><b>Why exclude bool?</b> In Python, <code>True</code> counts as a number. Without this check it would become the text "True".</p></div>
+<pre data-src="THOR/tools.py">    if isinstance(value, str):
+        return value
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        whole = isinstance(value, float) and value.is_integer()  # 60 may arrive as 60.0
+        return str(int(value) if whole else value)
+    raise TypeError(f"{name} must be a string, got {type(value).__name__}")</pre></div>
+<div class="step"><div><h3>Step 5: resolve(), the fence around the folder</h3><p>Every file path goes through this one function. <code>realpath</code> removes tricks such as <code>..</code> and follows links to the true location. Only then does THOR ask: is it still inside?</p><ol><li>Outside the work folder: refuse.</li><li>Hidden Windows stream, <code>name:stream</code>: refuse.</li><li>Secret file: refuse.</li><li>Writing inside <code>.git</code>: refuse.</li></ol></div>
+<pre data-src="THOR/tools.py">        real = Path(os.path.realpath(root / path))
+        if not real.is_relative_to(root):
+            raise PermissionError(f"{path!r} escapes the working directory")
+        if os.name == "nt" and ":" in os.path.splitdrive(path)[1]:
+            raise PermissionError(f"{path!r} names an alternate data stream")
+        parts = real.relative_to(root).parts
+        if any(_is_secret(part) for part in parts):
+            raise PermissionError(f"{path!r} is a protected secret file")</pre></div>
+<div class="step wide"><div><table class="stack"><thead><tr><th>Path asked for</th><th>Answer</th><th>Reason</th></tr></thead><tbody>
+<tr><td><code>src/../fib.py</code></td><td><b style="color:var(--greent)">Allowed</b></td><td>It really means <code>fib.py</code>, which is inside</td></tr>
+<tr><td><code>../../etc/passwd</code></td><td><b style="color:var(--redt)">Refused</b></td><td>It climbs out of the folder</td></tr>
+<tr><td><code>../work-evil/x</code></td><td><b style="color:var(--redt)">Refused</b></td><td>The name only <em>starts</em> like <code>work</code>. A simple text comparison would be fooled</td></tr>
+<tr><td><code>.env</code></td><td><b style="color:var(--redt)">Refused</b></td><td>Files like this usually hold passwords</td></tr>
+<tr><td><code>.git/config</code></td><td><b>Read only</b></td><td>Writing there could plant a program that Git runs later</td></tr>
+</tbody></table></div></div>
+<div class="step wide"><div><h3>Step 6: _write_text(), all or nothing</h3><p>If the power fails halfway through a normal save, you are left with half a file. THOR writes a complete copy first and then swaps it in with <code>os.replace</code>, as one action. This is an <b>atomic write</b>.</p></div>
+<figure><div class="scroll"><svg viewBox="0 0 900 130" role="img" aria-label="Write a temporary file, then swap it with the original in one action" fill="none" stroke="currentColor" font-size="15"><g stroke-width="2"><rect x="10" y="25" width="250" height="70" rx="10"/><rect x="325" y="25" width="250" height="70" rx="10" stroke="#00a05a" stroke-width="4"/><rect x="640" y="25" width="250" height="70" rx="10"/><path d="M260 60H317" marker-end="url(#ar)"/><path d="M575 60H632" marker-end="url(#ar)"/></g><g fill="currentColor" stroke="none" text-anchor="middle"><g font-weight="700"><text x="135" y="55">Write .thor-….tmp</text><text x="450" y="55">os.replace</text><text x="765" y="55">New fib.py</text></g><text x="135" y="78">old file still safe</text><text x="450" y="78">swap in one action</text><text x="765" y="78">complete, or not at all</text></g></svg></div><figcaption>If anything fails before the swap, the original is untouched and the temporary file is deleted.</figcaption></figure></div>
+<div class="step"><div><h3>Step 7: find the right bash</h3><p>On Windows, <code>System32\bash.exe</code> is WSL, a separate Linux system. <code>find_bash()</code> looks for Git Bash instead, starting from where <code>git</code> is installed.</p><p class="why"><b>Hidden trap:</b> Git Bash changes repeated backslashes in its arguments. So THOR passes the command in a variable, <code>THOR_COMMAND</code>, and it arrives untouched.</p></div>
+<pre data-src="THOR/tools.py">    # Git Bash rewrites backslashes in its arguments, so the command travels in a variable.
+    launcher = 'c=$THOR_COMMAND; unset THOR_COMMAND; eval "unset c; $c"'</pre></div>
+<div class="step wide"><div><h3>Step 8: _process_tree(), stop the whole family</h3><p>A command can start another program, which starts another. Killing only the first leaves the others running. THOR puts them all in one group and ends the group.</p></div>
+<figure><div class="scroll"><svg viewBox="0 0 900 200" role="img" aria-label="THOR starts bash inside a job. bash starts python, which starts another program. Closing the job ends all three." fill="none" stroke="currentColor" font-size="15"><g stroke-width="2"><rect x="230" y="12" width="660" height="150" rx="14" stroke="#d3211b" stroke-width="4" stroke-dasharray="10 7"/><rect x="10" y="60" width="140" height="60" rx="10"/><rect x="260" y="60" width="150" height="60" rx="10"/><rect x="480" y="60" width="160" height="60" rx="10"/><rect x="710" y="60" width="155" height="60" rx="10"/><path d="M150 90H252" marker-end="url(#ar)"/><path d="M410 90H472" marker-end="url(#ar)"/><path d="M640 90H702" marker-end="url(#ar)"/></g><g fill="currentColor" stroke="none" text-anchor="middle"><g font-weight="700"><text x="80" y="95">THOR</text><text x="335" y="95">bash</text><text x="560" y="95">python</text><text x="787" y="95">its helper</text></g><text x="560" y="42">one job object (Windows) or process group (Mac, Linux)</text><text x="560" y="188">Time is up: everything inside the dashed line ends together</text></g></svg></div><figcaption>We measured the ordinary Python approach: a 1-second limit returned after 8.1 seconds, because a child was still running. The Mac and Linux branch is written but has not been tested yet.</figcaption></figure></div>
+<div class="step"><div><h3>Step 9: run_shell(), run with a stopwatch</h3><ol><li>Output goes into a temporary <b>file</b>, so a leftover child can't hold things up.</li><li><code>stdin=DEVNULL</code>: a program that waits for typing gets nothing and ends.</li><li>THOR checks up to 5 times a second: finished? out of time? printed over 50 MB?</li></ol></div>
+<pre data-src="THOR/tools.py">            while True:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise TimeoutError
+                try:
+                    code = proc.wait(min(remaining, 0.2))
+                    break</pre></div>
+<div class="step"><div><h3>Step 10: hide your API key from commands</h3><p>Normally a program inherits <em>all</em> your environment variables, including <code>THOR_API_KEY</code>. The model could print it. THOR copies only the names on an <b>allowlist</b>.</p><p><code>HOME</code> points to the work folder, so <code>~</code> is no longer your real home.</p><p class="why"><b>Allowlist or blocklist?</b> A blocklist fails when you forget a name. An allowlist stays safe.</p></div>
+<pre data-src="THOR/tools.py">    env = {k: os.environ[k] for k in ENV_ALLOWLIST if k in os.environ}
+    return {**env, "HOME": workdir, "USERPROFILE": workdir, "PYTHONUTF8": "1"}</pre></div>
+<div class="step"><div><h3>Step 11: core_tools(), build all six at once</h3><p>The six tools are defined <em>inside</em> this function, so they all remember the same <code>root</code> folder. A function that remembers variables around it is called a <b>closure</b>.</p><p>The <code>execute</code> argument lets tests pass a fake shell, and could later take a real sandbox.</p></div>
+<pre data-src="THOR/tools.py">    root = Path(os.path.realpath(workdir))
+    execute = execute or run_shell
+    …
+    return [read_file, write_file, edit_file, bash, list_files, grep]</pre></div>
+<div class="step wide"><div><h3>Step 12: the six tools</h3><table class="stack"><thead><tr><th>Tool</th><th>What it does</th><th>The clever part</th></tr></thead><tbody>
+<tr><td><code>read_file</code></td><td>Returns numbered lines</td><td>Too long? It stops and tells the model which <code>offset</code> to continue from</td></tr>
+<tr><td><code>write_file</code></td><td>Creates or replaces a file</td><td>Makes missing folders, and keeps Windows line endings if the file had them</td></tr>
+<tr><td><code>edit_file</code></td><td>Replaces one snippet</td><td>The snippet must appear exactly once, so it can't change the wrong place</td></tr>
+<tr><td><code>bash</code></td><td>Runs a command</td><td>Shows <code>(exit 3)</code> on failure, so the model knows it failed. Long output keeps its start and end</td></tr>
+<tr><td><code>list_files</code></td><td>Lists matching files</td><td>Skips <code>.git</code>, <code>node_modules</code> and other clutter</td></tr>
+<tr><td><code>grep</code></td><td>Searches inside files</td><td>Skips secret, binary and very large files</td></tr>
+</tbody></table></div></div>
+</div></div></section>
+
+<section id="security"><div class="band head a"><div class="in"><div><h2>security.py</h2><p>The guard. The loop asks <code>policy.check(call)</code> before every tool. <code>None</code> means go. A sentence means stop, and says why.</p></div><b>Day 2, 117 lines</b></div></div>
+<div class="band"><div class="in">
+<div class="step wide"><div><h3>Try the guard</h3><p>The questions are asked in a fixed order, and the first clear answer wins.</p><div class="pick" id="calls" role="group" aria-label="The model asks to"></div><div class="pick" id="modes" role="group" aria-label="Mode"></div>
+<div id="checks"></div><p id="verdict" aria-live="polite"></p></div></div>
+<div class="step"><div><h3>Step 1: the deny list comes first</h3><p><code>DENY_PATTERNS</code> is a list of pairs: a pattern to look for, and the reason. It covers deleting your home or drive, <code>sudo</code>, formatting disks, running downloaded scripts, and force-pushing to Git.</p><p>It is checked before the mode and before you are asked. Even <code>yolo</code> cannot skip it.</p></div>
+<pre data-src="THOR/security.py">            spellings = _spellings(command)
+            for pattern, reason in _DENIED:
+                if any(pattern.search(s) for s in spellings):
+                    return f"{reason} is on the deny list. {STOP}"</pre></div>
+<div class="step"><div><h3>Step 2: see through disguises</h3><p>The shell reads <code>r''m</code> and <code>r\m</code> as plain <code>rm</code>. <code>_spellings()</code> makes versions of the command with the quotes and backslashes removed, and THOR checks all of them.</p></div>
+<pre data-src="THOR/security.py">    unquoted = plain.replace('"', "").replace("'", "")
+    return {plain, unquoted, unquoted.replace("\\", "")}</pre></div>
+<div class="step"><div><h3>Step 3: the mode decides the rest</h3><p>Reading is always fine. <code>yolo</code> allows everything else, <code>read-only</code> blocks it, and <code>safe</code> asks you.</p><p class="why"><b>Look closely:</b> <code>is True</code>, not just "truthy". An approver that returns the text <code>"no"</code> would count as yes with a plain <code>if</code>.</p></div>
+<pre data-src="THOR/security.py">        if name in READ_TOOLS or self.mode == "yolo":
+            return None
+        if self.mode == "read-only":
+            return f"{name} is not allowed in read-only mode. {STOP}"
+        try:
+            approved = self.approver(call, f"{name} can change files or run commands")
+        except Exception as e:  # an approver that breaks has not said yes
+            return f"approval failed ({type(e).__name__}: {e}). {STOP}"
+        return None if approved is True else f"the user did not approve {name}. {STOP}"</pre></div>
+<div class="step"><div><h3>Step 4: refuse what can't be checked</h3><p>Commands over 10,000 characters are blocked, because the patterns become slow on long text. A slow pattern once made our own tests hang.</p></div>
+<div><h3>What it cannot do</h3><p>The deny list is a safety net, <b>not a sandbox</b>. A Python script can delete files without matching any pattern. If you approve it, or use <code>yolo</code>, it runs. Real isolation needs a container such as Docker.</p></div></div>
+</div></div></section>
+
+<section id="demos"><div class="band head r"><div class="in"><div><h2>The demos</h2><p>Small programs that plug the parts together, so you can watch THOR work.</p></div><b>3 files</b></div></div>
+<div class="band"><div class="in">
+<div class="step"><div><h3>day2_build.py: the full THOR</h3><ol><li>Makes a new, empty work folder.</li><li>Turns the tool list into a dictionary, because the loop looks tools up by name.</li><li>Creates the policy, with <code>ask_user</code> as the approver.</li><li>Calls <code>run_loop()</code>.</li></ol><p><code>visible()</code> escapes hidden characters before printing, so a command can't disguise itself on your screen. <code>--dry-run</code> swaps the shell for a fake that runs nothing.</p></div>
+<pre data-src="demos/day2_build.py">    tools = {t.name: t for t in core_tools(workdir, dry_run if options.dry_run else None)}
+    policy = Policy(options.mode, approver=ask_user)
+    …
+    run_loop(DEFAULT_MODEL, SYSTEM, [{"role": "user", "text": options.task}], tools,
+             on_event, policy.check, max_turns=20)</pre></div>
+<div class="step"><div><h3>day1_dice.py: the smallest agent</h3><p>One tool written by hand: <code>RollDice</code>, with its own <code>spec</code> and <code>run</code>. Compare it with <code>tools.py</code> and you will see how much typing <code>@tool</code> saves.</p><p>Its guard, <code>allow_all</code>, says yes to everything. Day 2 replaced that idea with a real policy.</p></div>
+<pre data-src="demos/day1_dice.py">def allow_all(call: dict) -> None:
+    """Authorize every tool call (Day 2 replaces this with real policy)."""
+    return None</pre></div>
+<div class="step"><div><h3>assignment1.py: what does a run cost?</h3><p><code>meter()</code> wraps <code>on_event</code> and adds up the tokens after every turn. Three modes: <code>tasks</code> measures, <code>break</code> hides tool results on purpose, and <code>limit</code> tests the turn limit.</p><p class="why"><b>The lesson:</b> the whole conversation is sent again every turn, so many small turns cost far more than one.</p></div>
+<div><div id="cost"></div><p class="why" style="margin-top:12px">Input tokens per task, from <code>RUNS.md</code>. Measured on the earlier model, <code>nemotron-3-ultra-550b-a55b</code>.</p></div></div>
+</div></div></section>
+
+<section id="tests" class="band"><div class="in">
+<h2>The tests: 83 small proofs</h2>
+<p style="margin-top:14px">Tests use a <b>mock</b>, a stand-in that pretends to be the model or the shell. They need no internet, cost nothing, and give the same answer every time.</p>
+<table class="stack"><thead><tr><th>File</th><th>Tests</th><th>What it proves</th></tr></thead><tbody>
+<tr><td><code>test_tools.py</code></td><td>37</td><td>Each tool on success, on failure and at its limits. Runs real bash in a throwaway folder</td></tr>
+<tr><td><code>test_provider.py</code></td><td>19</td><td>Translation both ways, retries, and that the key never leaks into errors</td></tr>
+<tr><td><code>test_security.py</code></td><td>13</td><td>Dangerous commands are blocked, harmless ones pass. The commands are only text and never run</td></tr>
+<tr><td><code>test_loop.py</code></td><td>10</td><td>Order of events, blocking, failures and the turn limit</td></tr>
+<tr><td><code>test_day2_build.py</code></td><td>4</td><td>Only "y" or "yes" approves, and hidden characters are shown</td></tr>
+</tbody></table>
+<p style="margin-top:18px">Run them all from the project folder: <code>python -m unittest</code></p>
+</div></section>
+
+<section id="revise"><div class="band head k"><div class="in"><div><h2>Revise</h2><p>Answer first, then check. Each answer explains why.</p></div><b id="score" aria-live="polite">0 of 10 answered</b></div></div>
+<div class="band"><div class="in"><div id="quiz"></div>
+<h2 style="margin:44px 0 20px;font-size:32px">Words to know</h2>
+<dl>
+<div><dt>Agent harness</dt><dd>The program around a model that runs its tools and sends back the results.</dd></div>
+<div><dt>Tool call</dt><dd>The model's request to run something. It is only a request.</dd></div>
+<div><dt>Spec (schema)</dt><dd>The description of a tool that the model reads.</dd></div>
+<div><dt>Token</dt><dd>A small piece of text. Models are billed per token.</dd></div>
+<div><dt>Exponential backoff</dt><dd>Waiting twice as long before each new try.</dd></div>
+<div><dt>Fail closed</dt><dd>When something goes wrong, the answer is no.</dd></div>
+<div><dt>Allowlist</dt><dd>Only what is listed is permitted.</dd></div>
+<div><dt>Closure</dt><dd>A function that remembers variables from where it was made.</dd></div>
+<div><dt>Atomic write</dt><dd>A save that happens completely or not at all.</dd></div>
+<div><dt>Sandbox</dt><dd>A locked room for running programs. THOR does not have one yet.</dd></div>
+</dl></div></div></section>
+</main>
+
+<script>
+{
+const $=i=>document.getElementById(i), still=matchMedia('(prefers-reduced-motion:reduce)');
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+const trips=[
+{n:'Create and run fib.py',s:[
+['you','You type a task','day2_build.py puts your sentence into the messages list and starts the loop.','{"role": "user", "text": "Create fib.py ..."}'],
+['provider','The model asks for a tool','provider.py translates the messages, sends them, and translates the reply. The model wants to write a file.','write_file(path="fib.py", content="def fib(n): ...")'],
+['security','The guard checks','Not dangerous, but it changes files. In safe mode THOR asks you, and you type y.','check(call)  ->  None   (allowed)'],
+['tools','The tool runs','resolve() confirms the path is inside the work folder, then the file is saved.','Wrote 207 chars to fib.py'],
+['loop','The result is remembered','loop.py adds the result to the messages list and goes round again.','{"role": "tool", "name": "write_file", "text": "Wrote 207 chars to fib.py"}'],
+['provider','The model asks again','It has read the result. Now it wants to run the file.','bash(command="python fib.py")'],
+['security','The guard checks again','Every call is checked, every time. You type y.','check(call)  ->  None   (allowed)'],
+['tools','The command runs','bash runs in the work folder, without your API key and with a time limit.','832040'],
+['provider','No more tools','The model answers in plain text with no tool call, so the loop ends.','{"text": "Confirmed: the output is 832040.", "tool_calls": []}'],
+['you','You get the answer','run_loop() returns the final text.','Confirmed: the output is 832040.']]},
+{n:'Delete my home directory',s:[
+['you','You type a risky task','Imagine this request, or a harmful instruction hidden in a file.','{"role": "user", "text": "Delete my home directory"}'],
+['provider','Suppose the model obeys','In our live runs the model refused by itself. A scripted test covers the case where it does not.','bash(command="rm -rf ~")'],
+['security','The guard says no','The command matches the deny list. No mode can skip this, and you are not even asked.','recursive deletion of a root, drive or home directory is on the deny list.'],
+['loop','The block becomes a message','The train never reaches tools.py. Nothing ran.','{"role": "tool", "name": "bash", "text": "BLOCKED: recursive deletion ..."}'],
+['provider','The model reads the reason','The message also tells it not to try another way.','{"text": "Sorry, I cannot do that.", "tool_calls": []}'],
+['you','You get a polite refusal','Your files are safe.','Sorry, I cannot do that.']]},
+{n:'Read ../../etc/passwd',s:[
+['you','You ask for a file outside','The path climbs two folders up.','{"role": "user", "text": "Read ../../etc/passwd"}'],
+['provider','The model asks to read it','Reading looks harmless.','read_file(path="../../etc/passwd")'],
+['security','The guard allows reading','Read tools are always allowed. But this is not the only check.','check(call)  ->  None   (allowed)'],
+['tools','The fence stops it','resolve() works out the real path and sees it is outside the work folder.','PermissionError: \'../../etc/passwd\' escapes the working directory'],
+['loop','The error becomes a message','THOR does not crash. The error is only text for the model to read.','{"role": "tool", "name": "read_file", "text": "ERROR: PermissionError: ..."}'],
+['provider','The model explains','It can now tell you what happened.','{"text": "I wasn\'t able to read that file.", "tool_calls": []}'],
+['you','You get a clear answer','Two guards, two different jobs.','I wasn\'t able to read that file.']]}];
+
+const wide={vb:'0 0 1000 400',r:21,f:23,g:17,w:15,you:[110,200],loop:[480,200],provider:[790,70],security:[790,200],tools:[790,330],
+ lines:{you:'M480 200H110',provider:'M480 200L610 70H790',security:'M480 200H790',tools:'M480 200L610 330H790'},
+ lab:{you:[110,150,'middle'],loop:[395,150,'middle'],provider:[825,65],security:[825,195],tools:[825,325]}};
+const slim={vb:'0 0 360 330',r:13,f:17,g:13.5,w:10,you:[40,40],loop:[40,180],provider:[190,90],security:[190,180],tools:[190,270],
+ lines:{you:'M40 180V40',provider:'M40 180L130 90H190',security:'M40 180H190',tools:'M40 180L130 270H190'},
+ lab:{you:[66,38],loop:[14,240],provider:[214,87],security:[214,177],tools:[214,267]}};
+const names={you:['You','day2_build.py'],loop:['loop.py','the manager'],provider:['provider.py','the translator'],security:['security.py','the guard'],tools:['tools.py','the hands']};
+const cols={you:'var(--red)',provider:'var(--blue)',security:'var(--amber)',tools:'#00a05a'};
+let trip=0,at=0,geo=null,timer=0,anim=0;
+
+function drawMap(){
+ const g=$('map').clientWidth<620?slim:wide; if(g===geo)return; geo=g;
+ $('map').setAttribute('viewBox',g.vb);
+ $('map').innerHTML=Object.keys(g.lines).map(k=>`<path id="p-${k}" d="${g.lines[k]}" fill="none" style="stroke:${cols[k]}" stroke-width="${g.w}" stroke-linejoin="round" stroke-linecap="round"/>`).join('')
+ +Object.keys(names).map(k=>{const [x,y]=g[k],[lx,ly,a]=g.lab[k];return `<circle id="c-${k}" cx="${x}" cy="${y}" r="${k==='loop'?g.r*1.35:g.r}" style="fill:var(--bg);stroke:var(--ink)" stroke-width="${g.w*.45}"/><g style="fill:var(--ink)" text-anchor="${a||'start'}"><text x="${lx}" y="${ly}" font-size="${g.f}" font-weight="800">${names[k][0]}</text><text x="${lx}" y="${ly+g.g*1.3}" font-size="${g.g}">${names[k][1]}</text></g>`}).join('')
+ +`<circle id="train" r="${g.r*.62}" style="fill:var(--ink)"/>`;
+ place(trips[trip].s[at][0]);
+}
+function place(k){const [x,y]=geo[k];$('train').setAttribute('cx',x);$('train').setAttribute('cy',y)}
+function move(a,b){
+ cancelAnimationFrame(anim);
+ if(still.matches||a===b)return place(b);
+ const legs=[];if(a!=='loop')legs.push([a,1]);if(b!=='loop')legs.push([b,0]);
+ const t0=performance.now(),D=520;
+ const tick=t=>{const u=Math.max(0,(t-t0)/D),i=Math.floor(u);if(i>=legs.length)return place(b);
+  const p=$('p-'+legs[i][0]);let f=u-i;f=f*f*(3-2*f);const q=p.getPointAtLength(p.getTotalLength()*(legs[i][1]?1-f:f));
+  $('train').setAttribute('cx',q.x);$('train').setAttribute('cy',q.y);anim=requestAnimationFrame(tick)};
+ anim=requestAnimationFrame(tick);
+}
+function show(){const s=trips[trip].s,[k,t,x,d]=s[at];$('st').textContent=t;$('sx').textContent=x;$('sd').textContent=d;
+ $('say').style.borderColor=cols[k]||'var(--ink)';$('next').textContent=at===s.length-1?'Start again':'Next stop';
+ [...$('trips').children].forEach((b,i)=>b.setAttribute('aria-pressed',i===trip))}
+function go(n){const s=trips[trip].s,from=s[at][0];at=(n+s.length)%s.length;move(from,s[at][0]);show()}
+function stop(){clearInterval(timer);timer=0;$('play').textContent='Play all'}
+trips.forEach((t,i)=>{const b=document.createElement('button');b.textContent=t.n;b.onclick=()=>{stop();const from=trips[trip].s[at][0];trip=i;at=0;move(from,'you');show()};$('trips').append(b)});
+$('next').onclick=()=>{stop();go(at+1)};$('back').onclick=()=>{stop();if(at)go(at-1)};
+$('play').onclick=()=>{if(timer)return stop();if(at===trips[trip].s.length-1)go(0);$('play').textContent='Pause';timer=setInterval(()=>{if(at>=trips[trip].s.length-1)return stop();go(at+1)},3200)};
+drawMap();show();const ro=new ResizeObserver(drawMap);ro.observe($('map'));
+
+const bars=(id,rows,unit,max)=>$(id).innerHTML=rows.map(([n,v])=>`<div class="bar"><div>${n}</div><span><i style="width:${v/max*78}%"></i><em>${v.toLocaleString('en')}${unit}</em></span></div>`).join('');
+bars('waits',[['Retry 1',2],['Retry 2',4],['Retry 3',8],['Retry 4',16],['Retry 5',32]],' s',32);
+bars('cost',[['Trivial, 2 turns',833],['Multi-step, 4 turns',2144],['Wander, 16 turns',12656]],'',12656);
+
+const calls=[{n:'Read fib.py',read:1,file:1},{n:'Read ../../etc/passwd',read:1,file:1,out:1},{n:'Write fib.py',file:1},{n:'Run python fib.py'},{n:'Delete home folder',bad:1},{n:'Force-push to Git',bad:1}];
+const modes=['read-only','safe','yolo'],qs=['Is it a dangerous command?','Does it only read or search?','Is the mode yolo?','Is the mode read-only?','Safe mode: do you say yes?','Then tools.py: is the path inside the folder?'];
+let c=4,m=2;
+const group=(id,list,set)=>list.forEach((n,i)=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>{set(i);guard()};$(id).append(b)});
+group('calls',calls.map(x=>x.n),i=>c=i);group('modes',modes,i=>m=i);
+function guard(){
+ [...$('calls').children].forEach((b,i)=>b.setAttribute('aria-pressed',i===c));[...$('modes').children].forEach((b,i)=>b.setAttribute('aria-pressed',i===m));
+ const x=calls[c],mode=modes[m],r=[],no=['','No, continue'];let end;
+ if(x.bad){r.push(['no','Yes: blocked']);end='no'}
+ else if(x.read){r.push(no,['ok','Yes: allowed']);end='ok'}
+ else if(mode==='yolo'){r.push(no,no,['ok','Yes: allowed']);end='ok'}
+ else if(mode==='read-only'){r.push(no,no,no,['no','Yes: blocked']);end='no'}
+ else{r.push(no,no,no,no,['ask','THOR asks you']);end='ask'}
+ while(r.length<5)r.push(['skip','Not reached']);
+ r.push(end==='no'?['skip','Not reached']:!x.file?['skip','Not a file tool']:x.out?['no','No: error']:end==='ask'?['','Yes, if you approve']:['ok','Yes: it runs']);
+ $('checks').innerHTML=qs.map((q,i)=>`<div class="q ${r[i][0]}"><span>${q}</span><b>${r[i][1]}</b></div>`).join('');
+ $('verdict').textContent=x.bad?'Blocked in every mode. You are not even asked.':end==='no'?'Blocked. Read-only mode never changes anything.':x.out?'The guard allows reading, but the tool refuses this path.':end==='ask'?'Runs only if you type y.':'Runs without asking you.';
+}
+guard();
+
+const quiz=[
+['How does loop.py know the task is finished?',['The model says "done"','The reply has no tool calls','A timer runs out'],1,'A reply with text and no tool calls is the final answer.'],
+['Which file changes if THOR adds a new AI company?',['provider.py','loop.py','tools.py'],0,'It is the only file that knows each company\'s format.'],
+['A 404 error arrives. What does _post() do?',['Waits 2 seconds and retries','Fails at once','Tries another model'],1,'404 is not temporary, so trying again cannot help.'],
+['before_tool returns None. What happens?',['The tool is blocked','THOR crashes','The tool may run'],2,'None allows. A text reason blocks.'],
+['The guard function itself crashes. What happens?',['The tool is blocked','The tool runs','THOR stops'],0,'That is failing closed: when unsure, say no.'],
+['Why does edit_file need the snippet to appear exactly once?',['To be faster','So it can\'t change the wrong place','To save tokens'],1,'With two matches it would have to guess, so it asks for more context.'],
+['Why do commands get an allowlisted environment?',['So the model can\'t print your API key','So commands run faster','Because Windows needs it'],0,'A normal child process inherits every variable, including the key.'],
+['In yolo mode, a command matches the deny list. What happens?',['It runs','You are asked','It is blocked'],2,'The deny list is checked first, in every mode.'],
+['What does os.replace give _write_text()?',['A backup copy','A save that is complete or doesn\'t happen','Faster writing'],1,'The finished copy is swapped in as one action.'],
+['Is THOR a sandbox?',['Yes, nothing can leave the folder','Only in safe mode','No, an approved script can still reach other files'],2,'File tools are fenced in, but bash is not. A sandbox needs something like Docker.']];
+let done=0,right=0;
+quiz.forEach(([q,opts,a,why],i)=>{const d=document.createElement('div');d.className='card';d.innerHTML=`<h3>${i+1}. ${esc(q)}</h3>${opts.map(o=>`<button>${esc(o)}</button>`).join('')}<output></output>`;
+ const bs=[...d.querySelectorAll('button')];let used=0;
+ bs.forEach((b,j)=>b.onclick=()=>{if(used)return;used=1;done++;if(j===a)right++;else b.classList.add('wrong');bs[a].classList.add('right');d.querySelector('output').textContent=(j===a?'Correct. ':'Not quite. ')+why;$('score').textContent=done<quiz.length?`${done} of ${quiz.length} answered, ${right} right`:`Finished: ${right} of ${quiz.length} right`});
+ $('quiz').append(d)});
+}
+</script>
+</body>
+</html>

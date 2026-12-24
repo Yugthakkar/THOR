@@ -16,6 +16,7 @@ This file is the project's shared memory across machines. In the same piece of w
 - `demos/day1_dice.py`: end-to-end demo with a hand-written `roll_dice` tool.
 - `demos/assignment1.py`: cost meter and experiments; modes `tasks`, `break`, `limit`. Price constants are unset.
 - `RUNS.md`: measured runs for assignment 1.
+- `lectures/days-1-2.html`: visual revision lecture on every file (open in a browser). It quotes code and states line and test counts, so update it when those files change.
 - `tests/`: offline `unittest` tests. `tests/test_security.py` holds destructive commands as strings only; nothing runs them.
 
 ## Setup and commands
@@ -52,4 +53,4 @@ Standard library only, nothing to install. Run from the repository root.
 
 - Day 1 (done): provider, agent loop, dice demo, tests.
 - Assignment 1 (cost measurement): `RUNS.md` table filled from live NVIDIA runs. Open: the owner writes the paragraph; no API error yet (NVIDIA accepted a missing tool result and the model invented one); the new wrap-up message needs a live `limit` rerun.
-- Day 2 (done): core tools, policy, build demo, tests; the three live checks ran on Windows. Open: the POSIX process-group code is untested, and no live run has shown a BLOCKED result (the model refused without calling a tool; a scripted test covers it).
+- Day 2 (done): core tools, policy, build demo, tests; the three live checks ran on Windows. Open: the POSIX process-group code is untested, and live runs have shown BLOCKED only from a refused approval, never from the deny list (the model refuses first; a scripted test covers it).
